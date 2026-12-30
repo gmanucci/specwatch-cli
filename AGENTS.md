@@ -1460,3 +1460,11 @@ Each implementation session must append a new entry here, per [Section 5.2](#52-
   result after upgrading, because the snapshot is now the merged document. The Claude
   plugin does not know about SOAP yet. JSON Schema `$id`-based references are not resolved.
 - **Suggested next sprint:** Release 0.2.0, then teach the plugin about SOAP.
+
+## Session 14 — 2026-12-30 — README quick start
+
+- **Sprint:** Documentation, requested by the maintainer.
+- **Implemented:** Added an OpenAPI quick start to `README.md`. SpecWatch 0.2.0 is released.
+- **Files changed:** `README.md`, `AGENTS.md`.
+- **Tests added:** None. The steps were followed by hand in a new project.
+- **Suggested next sprint:** Teach the plugin about SOAP.

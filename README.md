@@ -19,6 +19,55 @@ See the [plugin README](plugins/specwatch/README.md).
 > rules live in [`AGENTS.md`](AGENTS.md), which is the source of truth for this
 > repository.
 
+## Quick start
+
+1. Install SpecWatch and a generator, here Kiota (needs the .NET SDK 9.0 or later):
+
+   ```bash
+   dotnet tool install --global SpecWatch
+   dotnet tool install --global Microsoft.OpenApi.Kiota
+   ```
+
+2. In your project folder, add the package that Kiota clients need:
+
+   ```bash
+   dotnet add package Microsoft.Kiota.Bundle
+   ```
+
+3. Create `specwatch.yml` in the same folder:
+
+   ```yaml
+   version: 1
+   apis:
+     - name: petstore
+       source:
+         type: url
+         url: https://raw.githubusercontent.com/swagger-api/swagger-petstore/master/src/main/resources/openapi.yaml
+       snapshot:
+         path: openapi/petstore.yaml
+       client:
+         language: csharp
+         generator: kiota
+         output: Clients/Petstore
+         namespace: MyApp.Clients.Petstore
+         className: PetstoreClient
+       validation:
+         commands:
+           - dotnet build
+   ```
+
+   For a local spec, use `type: file` and `path:` instead of `type: url` and `url:`.
+
+4. Generate the client:
+
+   ```bash
+   specwatch update
+   ```
+
+Commit `specwatch.yml`, the snapshot and the client. Run `specwatch update` again
+whenever you want to check for changes: if the spec changed, SpecWatch regenerates the
+client and runs the `validation` commands. `specwatch check` only reports changes.
+
 ## Repository layout
 
 ```text
