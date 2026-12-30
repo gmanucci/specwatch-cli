@@ -1,0 +1,12 @@
+{
+  "name": "specwatch",
+  "owner": { "name": "gmanucci" },
+  "description": "Generate typed API clients from OpenAPI specs",
+  "plugins": [
+    {
+      "name": "specwatch",
+      "source": "./plugins/specwatch",
+      "description": "Generate and refresh typed C# API clients from an OpenAPI spec URL or file"
+    }
+  ]
+}

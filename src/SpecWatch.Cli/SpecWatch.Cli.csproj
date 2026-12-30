@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>specwatch</AssemblyName>
+    <RootNamespace>SpecWatch.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>specwatch</ToolCommandName>
+    <PackageId>SpecWatch</PackageId>
+    <!-- Releases override this with the version from the git tag. -->
+    <Version>0.1.0</Version>
+    <Authors>gmanucci</Authors>
+    <Description>Keeps generated API clients in sync with OpenAPI contracts.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/gmanucci/specwatch-cli</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/gmanucci/specwatch-cli</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>openapi;swagger;codegen;kiota;nswag;refitter</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\LICENSE;..\..\THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SpecWatch.Core\SpecWatch.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpecWatch.Cli.Tests" />
+  </ItemGroup>
+
+</Project>

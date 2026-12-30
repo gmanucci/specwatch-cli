@@ -1,0 +1,8 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Projects target net9.0; let them run on machines that only have a newer runtime. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+</Project>

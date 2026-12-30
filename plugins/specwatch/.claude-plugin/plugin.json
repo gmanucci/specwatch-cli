@@ -1,0 +1,10 @@
+{
+  "name": "specwatch",
+  "displayName": "SpecWatch",
+  "version": "0.1.0",
+  "description": "Generate and refresh typed C# API clients from an OpenAPI spec URL or file",
+  "author": { "name": "gmanucci" },
+  "repository": "https://github.com/gmanucci/specwatch-cli",
+  "license": "MIT",
+  "keywords": ["openapi", "swagger", "csharp", "dotnet", "kiota", "nswag", "refitter", "api-client"]
+}
