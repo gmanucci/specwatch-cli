@@ -150,18 +150,33 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease == true }}
 
-      # Skipped until the NUGET_API_KEY repository secret is set.
+  nuget:
+    name: Publish to NuGet
+    needs: release
+    # Skipped until the NUGET_USER repository variable is set.
+    if: vars.NUGET_USER != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Trusted Publishing: exchanged for a short-lived API key
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@v4
+        with:
+          name: nupkg
+          path: nupkg
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 9.0.x
 
-      - name: Publish to NuGet
+      - name: Log in to NuGet
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push package
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "::warning::NUGET_API_KEY is not set; skipping NuGet publish."
-            exit 0
-          fi
-          dotnet nuget push release/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

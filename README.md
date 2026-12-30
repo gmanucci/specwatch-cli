@@ -77,8 +77,9 @@ Archive contents:
 
 The binaries are self-contained and do not require a .NET SDK or runtime to be
 installed. To cut a release, push a tag matching `v*` (for example, `v0.1.0`).
-The same workflow publishes the .NET tool to NuGet when the `NUGET_API_KEY`
-repository secret is set.
+The same workflow publishes the .NET tool to NuGet through
+[Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
+when the `NUGET_USER` repository variable holds the nuget.org username.
 
 ## License
 

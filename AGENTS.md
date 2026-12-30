@@ -1386,3 +1386,14 @@ Each implementation session must append a new entry here, per [Section 5.2](#52-
   dependencies change.
 - **Tests added:** None.
 - **Suggested next sprint:** Publish the first release.
+
+## Session 12 — 2026-12-30 — NuGet Trusted Publishing
+
+- **Sprint:** Release tooling, requested by the maintainer.
+- **Implemented:** The release workflow publishes to NuGet through Trusted
+  Publishing instead of a stored API key. A separate `nuget` job holds the only
+  `id-token: write` permission and runs when the `NUGET_USER` repository variable is
+  set. The policy on nuget.org must name the workflow file `release.yml`.
+- **Files changed:** `.github/workflows/release.yml`, `README.md`, `AGENTS.md`.
+- **Tests added:** None. The publish step first runs with the first release.
+- **Suggested next sprint:** Publish the first release.
