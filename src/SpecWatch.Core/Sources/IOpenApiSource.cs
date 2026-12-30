@@ -5,6 +5,9 @@ public sealed class OpenApiFetchResult
 {
     public required byte[] Content { get; init; }
 
+    /// <summary>Absolute location of the document, against which its references are resolved.</summary>
+    public required Uri Location { get; init; }
+
     /// <summary>A non-sensitive description of where the spec was fetched from.</summary>
     public required string SourceDescription { get; init; }
 }
@@ -22,4 +25,12 @@ public interface IOpenApiSource
     /// <summary>Fetches the latest OpenAPI document bytes.</summary>
     /// <exception cref="SourceFetchException">Thrown when the document cannot be fetched.</exception>
     Task<OpenApiFetchResult> FetchAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fetches a document that the spec references. Returns null if this source may not load
+    /// it: specs are untrusted, so they must not make SpecWatch read arbitrary files or
+    /// contact arbitrary hosts.
+    /// </summary>
+    /// <exception cref="SourceFetchException">Thrown when the document cannot be fetched.</exception>
+    Task<byte[]?> FetchReferenceAsync(Uri location, CancellationToken cancellationToken = default);
 }

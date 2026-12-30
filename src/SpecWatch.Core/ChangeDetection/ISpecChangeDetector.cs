@@ -1,3 +1,5 @@
+using SpecWatch.Core.Bundling;
+
 namespace SpecWatch.Core.ChangeDetection;
 
 /// <summary>
@@ -10,8 +12,8 @@ public interface ISpecChangeDetector
     string Mode { get; }
 
     /// <summary>
-    /// Compares the latest fetched spec bytes against the snapshot file at
-    /// <paramref name="snapshotPath"/>.
+    /// Compares the latest spec, including the documents it references, against the snapshot
+    /// at <paramref name="snapshotPath"/>.
     /// </summary>
-    SpecChangeResult Detect(byte[] latestSpec, string snapshotPath);
+    SpecChangeResult Detect(SpecBundle latest, string snapshotPath);
 }

@@ -1,3 +1,4 @@
+using SpecWatch.Core.Bundling;
 using SpecWatch.Core.ChangeDetection;
 using SpecWatch.Core.Configuration;
 using SpecWatch.Core.Execution;
@@ -81,8 +82,8 @@ public sealed class SpecWatchRunner
             var result = NewApiResult(api);
             try
             {
-                var fetched = await FetchAsync(api, cancellationToken).ConfigureAwait(false);
-                var change = _changeDetector.Detect(fetched.Content, ResolvePath(baseDir, api.Snapshot!.Path!));
+                var latest = await FetchAsync(api, result, cancellationToken).ConfigureAwait(false);
+                var change = _changeDetector.Detect(latest, ResolvePath(baseDir, api.Snapshot!.Path!));
                 result.Changed = change.Changed;
                 hasChanges |= change.Changed;
             }
@@ -130,12 +131,11 @@ public sealed class SpecWatchRunner
         {
             var result = NewApiResult(api);
             var snapshotPath = ResolvePath(baseDir, api.Snapshot!.Path!);
-            byte[]? previousSnapshot = null;
-            var snapshotPending = false;
+            SpecSnapshot? previousSnapshot = null;
             try
             {
-                var fetched = await FetchAsync(api, cancellationToken).ConfigureAwait(false);
-                var change = _changeDetector.Detect(fetched.Content, snapshotPath);
+                var latest = await FetchAsync(api, result, cancellationToken).ConfigureAwait(false);
+                var change = _changeDetector.Detect(latest, snapshotPath);
                 result.Changed = change.Changed;
 
                 if (!change.Changed)
@@ -148,9 +148,8 @@ public sealed class SpecWatchRunner
 
                 // 1. Update the snapshot on disk (generators read it as input). It stays
                 //    pending until the update succeeds; see the finally block.
-                previousSnapshot = File.Exists(snapshotPath) ? File.ReadAllBytes(snapshotPath) : null;
-                snapshotPending = true;
-                WriteSnapshot(snapshotPath, fetched.Content);
+                previousSnapshot = SpecSnapshot.Read(snapshotPath);
+                SpecSnapshot.Write(snapshotPath, latest);
 
                 // 2. Regenerate the client.
                 var generator = _generatorFactory.Create(api.Client!.Generator!);
@@ -185,7 +184,7 @@ public sealed class SpecWatchRunner
                     }
                 }
 
-                snapshotPending = false;
+                previousSnapshot = null;
             }
             catch (SourceFetchException ex)
             {
@@ -196,10 +195,7 @@ public sealed class SpecWatchRunner
             {
                 // A failed update must not record the new spec as current, or the
                 // next run would report "unchanged" and leave the client stale.
-                if (snapshotPending)
-                {
-                    RestoreSnapshot(snapshotPath, previousSnapshot);
-                }
+                previousSnapshot?.WriteTo(snapshotPath);
             }
 
             report.Apis.Add(result);
@@ -253,33 +249,21 @@ public sealed class SpecWatchRunner
         return true;
     }
 
-    private Task<OpenApiFetchResult> FetchAsync(ApiWatchDefinition api, CancellationToken cancellationToken)
+    private async Task<SpecBundle> FetchAsync(
+        ApiWatchDefinition api, ApiUpdateResult result, CancellationToken cancellationToken)
     {
         var source = _sourceFactory.Create(api.Source!);
-        return source.FetchAsync(cancellationToken);
-    }
+        var root = await source.FetchAsync(cancellationToken).ConfigureAwait(false);
+        var bundle = await SpecBundler
+            .BundleAsync(source, root, Path.GetFileName(api.Snapshot!.Path!), cancellationToken)
+            .ConfigureAwait(false);
 
-    private static void WriteSnapshot(string snapshotPath, byte[] content)
-    {
-        var directory = Path.GetDirectoryName(snapshotPath);
-        if (!string.IsNullOrEmpty(directory))
+        if (bundle.Warnings.Count > 0)
         {
-            Directory.CreateDirectory(directory);
+            result.Warnings = bundle.Warnings;
         }
 
-        File.WriteAllBytes(snapshotPath, content);
-    }
-
-    private static void RestoreSnapshot(string snapshotPath, byte[]? previousContent)
-    {
-        if (previousContent is null)
-        {
-            File.Delete(snapshotPath);
-        }
-        else
-        {
-            File.WriteAllBytes(snapshotPath, previousContent);
-        }
+        return bundle;
     }
 
     private static IEnumerable<ApiWatchDefinition> EnabledApis(SpecWatchManifest manifest) =>

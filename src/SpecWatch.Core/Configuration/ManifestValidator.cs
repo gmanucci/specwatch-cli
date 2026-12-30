@@ -12,7 +12,7 @@ public sealed class ManifestValidator
         new(StringComparer.OrdinalIgnoreCase) { "csharp" };
 
     private static readonly HashSet<string> SupportedGenerators =
-        new(StringComparer.OrdinalIgnoreCase) { "kiota", "nswag", "refitter", "openapi-generator" };
+        new(StringComparer.OrdinalIgnoreCase) { "kiota", "nswag", "refitter", "openapi-generator", "svcutil" };
 
     private static readonly HashSet<string> SupportedSourceTypes =
         new(StringComparer.OrdinalIgnoreCase) { "url", "file" };

@@ -4,7 +4,7 @@
 
 SpecWatch reads your OpenAPI specs, regenerates the client code when they change,
 and validates the result. It generates C# clients with Kiota, NSwag, Refitter or
-OpenAPI Generator.
+OpenAPI Generator, and SOAP clients from WSDL with svcutil.
 
 Use the `specwatch` command line tool directly, or through the free Claude Code
 plugin, which generates a client on demand from a spec URL or file:
@@ -54,6 +54,44 @@ dotnet run --project src/SpecWatch.Cli -- --version
 ```bash
 dotnet tool install --global SpecWatch
 ```
+
+## SOAP services
+
+SpecWatch generates SOAP clients from WSDL with Microsoft's `dotnet-svcutil`:
+
+```bash
+dotnet tool install --global dotnet-svcutil --allow-roll-forward
+```
+
+```yaml
+version: 1
+apis:
+  - name: billing
+    source:
+      type: url
+      url: https://billing.example.com/service.svc?wsdl
+    snapshot:
+      path: openapi/billing.wsdl
+    client:
+      language: csharp
+      generator: svcutil
+      output: src/Clients/Billing/BillingClient.cs
+      namespace: Acme.Billing
+```
+
+The project that contains the client needs the `System.ServiceModel.Http` package.
+
+## Specs split across files
+
+SpecWatch follows references to other files and detects changes in any of them:
+
+- **OpenAPI:** the files are merged into one JSON document, stored as the snapshot.
+- **WSDL:** imported WSDL and XSD files are stored next to the snapshot as
+  `<snapshot>.ref.<name>`. Commit them together with the snapshot.
+
+Specs are untrusted, so references are only followed on the same site (scheme, host
+and port) for URLs, and inside the manifest's or the spec's folder for local files.
+SpecWatch prints a warning for any other reference and does not track it.
 
 ## Download prebuilt binaries
 

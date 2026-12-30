@@ -17,6 +17,9 @@ public sealed class HttpOpenApiSource : IOpenApiSource
     private readonly SourceAuthDefinition? _auth;
     private readonly ISecretResolver _secretResolver;
 
+    /// <summary>Where the spec was found after redirects.</summary>
+    private Uri? _documentLocation;
+
     public HttpOpenApiSource(
         HttpClient httpClient,
         string url,
@@ -37,37 +40,72 @@ public sealed class HttpOpenApiSource : IOpenApiSource
 
     public async Task<OpenApiFetchResult> FetchAsync(CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, _url);
-        ApplyAuth(request);
+        var requested = new Uri(_url);
+        var (content, location) = await GetAsync(requested, cancellationToken).ConfigureAwait(false);
+        _documentLocation = location;
 
-        HttpResponseMessage response;
+        return new OpenApiFetchResult
+        {
+            Content = content,
+            Location = location,
+            SourceDescription = Description,
+        };
+    }
+
+    /// <summary>Loads documents from the spec's own scheme, host and port only.</summary>
+    public async Task<byte[]?> FetchReferenceAsync(Uri location, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+
+        var requested = new Uri(_url);
+
+        // Services behind a TLS proxy often advertise themselves as plain http.
+        if (requested.Scheme == Uri.UriSchemeHttps && requested.IsDefaultPort &&
+            location.Scheme == Uri.UriSchemeHttp && location.IsDefaultPort)
+        {
+            location = new UriBuilder(location) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
+        }
+
+        if (!SameOrigin(location, requested) && !SameOrigin(location, _documentLocation ?? requested))
+        {
+            return null;
+        }
+
+        return (await GetAsync(location, cancellationToken).ConfigureAwait(false)).Content;
+    }
+
+    private static bool SameOrigin(Uri a, Uri b) =>
+        Uri.Compare(a, b, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
+
+    private async Task<(byte[] Content, Uri Location)> GetAsync(Uri location, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, location);
+
+        // Credentials belong to the configured site, not to one it redirected to.
+        if (SameOrigin(location, new Uri(_url)))
+        {
+            ApplyAuth(request);
+        }
+
         try
         {
-            response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new SourceFetchException($"Failed to fetch OpenAPI spec from '{_url}': {ex.Message}", ex);
-        }
-        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new SourceFetchException($"Timed out fetching OpenAPI spec from '{_url}'.", ex);
-        }
-
-        using (response)
-        {
+            using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 throw new SourceFetchException(
-                    $"Failed to fetch OpenAPI spec from '{_url}': HTTP {(int)response.StatusCode} {response.ReasonPhrase}.");
+                    $"Failed to fetch OpenAPI spec from '{location}': HTTP {(int)response.StatusCode} {response.ReasonPhrase}.");
             }
 
-            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            return new OpenApiFetchResult
-            {
-                Content = bytes,
-                SourceDescription = Description,
-            };
+            var content = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            return (content, response.RequestMessage?.RequestUri ?? location);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new SourceFetchException($"Failed to fetch OpenAPI spec from '{location}': {ex.Message}", ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new SourceFetchException($"Timed out fetching OpenAPI spec from '{location}'.", ex);
         }
     }
 

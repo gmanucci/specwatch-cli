@@ -39,6 +39,7 @@ public sealed class ClientGeneratorFactory : IClientGeneratorFactory
             "nswag" => new NSwagClientGenerator(_commandRunner, _baseDirectory),
             "refitter" => new RefitterClientGenerator(_commandRunner, _baseDirectory),
             "openapi-generator" => new OpenApiGeneratorClientGenerator(_commandRunner, _baseDirectory),
+            "svcutil" => new SvcutilClientGenerator(_commandRunner, _baseDirectory),
             _ => throw new ArgumentException($"Unsupported generator '{generatorName}'.", nameof(generatorName)),
         };
     }
@@ -50,6 +51,7 @@ public sealed class ClientGeneratorFactory : IClientGeneratorFactory
             "nswag" => "nswag",
             "refitter" => "refitter",
             "openapi-generator" => "openapi-generator",
+            "svcutil" => "svcutil",
             _ => null,
         };
 }

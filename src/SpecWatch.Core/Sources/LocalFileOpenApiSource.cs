@@ -27,25 +27,56 @@ public sealed class LocalFileOpenApiSource : IOpenApiSource
 
     public Task<OpenApiFetchResult> FetchAsync(CancellationToken cancellationToken = default)
     {
-        var resolved = Path.IsPathRooted(_path) ? _path : Path.Combine(_baseDirectory, _path);
-
-        if (!File.Exists(resolved))
+        var resolved = ResolvedPath;
+        return Task.FromResult(new OpenApiFetchResult
         {
-            throw new SourceFetchException($"OpenAPI spec file not found: '{_path}'.");
+            Content = Read(resolved, _path),
+            Location = new Uri(resolved),
+            SourceDescription = Description,
+        });
+    }
+
+    /// <summary>Loads files under the base directory or the spec's own directory only.</summary>
+    public Task<byte[]?> FetchReferenceAsync(Uri location, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+
+        if (!location.IsFile || location.IsUnc)
+        {
+            return Task.FromResult<byte[]?>(null);
+        }
+
+        var path = Path.GetFullPath(location.LocalPath);
+        return Task.FromResult(
+            IsUnder(path, Path.GetFullPath(_baseDirectory)) || IsUnder(path, Path.GetDirectoryName(ResolvedPath)!)
+                ? Read(path, path)
+                : null);
+    }
+
+    private string ResolvedPath => Path.GetFullPath(_path, Path.GetFullPath(_baseDirectory));
+
+    private static bool IsUnder(string path, string directory)
+    {
+        var relative = Path.GetRelativePath(directory, path);
+        return !Path.IsPathRooted(relative) &&
+               relative != ".." &&
+               !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    private static byte[] Read(string path, string displayPath)
+    {
+        if (!File.Exists(path))
+        {
+            throw new SourceFetchException($"OpenAPI spec file not found: '{displayPath}'.");
         }
 
         try
         {
-            var bytes = File.ReadAllBytes(resolved);
-            return Task.FromResult(new OpenApiFetchResult
-            {
-                Content = bytes,
-                SourceDescription = Description,
-            });
+            return File.ReadAllBytes(path);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new SourceFetchException($"Failed to read OpenAPI spec file '{_path}': {ex.Message}", ex);
+            throw new SourceFetchException($"Failed to read OpenAPI spec file '{displayPath}': {ex.Message}", ex);
         }
     }
 }

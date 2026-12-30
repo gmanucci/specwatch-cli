@@ -185,4 +185,30 @@ public class SpecWatchRunnerUpdateTests : IDisposable
 
         Assert.True(File.Exists(Path.Combine(_tempDir, "openapi", "payments.json")));
     }
+
+    [Fact]
+    public async Task UpdateAsync_FailureAfterReferencedFileChanged_RestoresAllSnapshotFiles()
+    {
+        const string schema = "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'>{0}</xs:schema>";
+        void SaveSource(string name, string content) =>
+            File.WriteAllText(Path.Combine(_tempDir, name), string.Format(schema, content));
+        Dictionary<string, string> Snapshot() => Directory.GetFiles(Path.Combine(_tempDir, "openapi"))
+            .ToDictionary(f => Path.GetFileName(f), File.ReadAllText);
+
+        SaveSource("spec.json", "<xs:include schemaLocation='a.xsd'/>");
+        SaveSource("a.xsd", "");
+        var manifest = Manifest(FileApi("calc"));
+        await CreateRunner(new FakeCommandRunner()).UpdateAsync(manifest, Options());
+        var before = Snapshot();
+        Assert.Equal(2, before.Count);
+
+        SaveSource("a.xsd", "<xs:include schemaLocation='b.xsd'/>");
+        SaveSource("b.xsd", "");
+        var failing = new FakeCommandRunner(exitCode: 1);
+        Assert.True((await CreateRunner(failing).UpdateAsync(manifest, Options())).HasGenerationError);
+        Assert.Equal(before, Snapshot());
+
+        await CreateRunner(new FakeCommandRunner()).UpdateAsync(manifest, Options());
+        Assert.Equal(3, Snapshot().Count);
+    }
 }

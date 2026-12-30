@@ -155,6 +155,7 @@ public class ClientGeneratorTests
     [InlineData("nswag", typeof(NSwagClientGenerator))]
     [InlineData("refitter", typeof(RefitterClientGenerator))]
     [InlineData("openapi-generator", typeof(OpenApiGeneratorClientGenerator))]
+    [InlineData("svcutil", typeof(SvcutilClientGenerator))]
     public void Factory_CreatesCorrectGenerator(string name, Type expected)
     {
         var factory = new ClientGeneratorFactory(new FakeCommandRunner());
@@ -168,5 +169,40 @@ public class ClientGeneratorTests
         var factory = new ClientGeneratorFactory(new FakeCommandRunner());
         Assert.False(factory.IsSupported("bogus"));
         Assert.Throws<ArgumentException>(() => factory.Create("bogus"));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public async Task Svcutil_PassesReferences_AndKeepsClientOnlyOnFailure(int exitCode, bool clientKept)
+    {
+        var directory = Directory.CreateTempSubdirectory("specwatch-svcutil-").FullName;
+        try
+        {
+            var client = Path.Combine(directory, "Client.cs");
+            var reference = Path.Combine(directory, "calc.wsdl.ref.types.xsd");
+            File.WriteAllText(client, "old");
+            File.WriteAllText(reference, "");
+            var runner = new FakeCommandRunner(exitCode);
+            var api = Api(new GenerationDefinition { Generator = "svcutil", Output = "Client.cs", Namespace = "Acme" });
+            api.Snapshot = new SnapshotDefinition { Path = "calc.wsdl" };
+
+            await new SvcutilClientGenerator(runner, directory).GenerateAsync(api);
+
+            var (fileName, args, _) = Assert.Single(runner.Invocations);
+            Assert.Equal("dotnet-svcutil", fileName);
+            Assert.Equal(
+                [Path.Combine(directory, "calc.wsdl"), reference, "--outputDir", ".", "--outputFile", "Client.cs",
+                    "--noLogo", "--namespace", "*,Acme"],
+                args);
+
+            // The fake tool writes nothing, so the old file is only there if it was put back.
+            Assert.Equal(clientKept, File.Exists(client));
+            Assert.False(File.Exists(client + ".bak"));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

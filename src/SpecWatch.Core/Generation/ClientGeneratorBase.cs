@@ -28,7 +28,7 @@ public abstract class ClientGeneratorBase : IClientGenerator
     /// <summary>Builds the generator arguments for the given API and resolved input path.</summary>
     protected abstract IReadOnlyList<string> BuildArguments(ApiWatchDefinition api, string inputPath);
 
-    public async Task<GeneratorResult> GenerateAsync(
+    public virtual async Task<GeneratorResult> GenerateAsync(
         ApiWatchDefinition api,
         CancellationToken cancellationToken = default)
     {
@@ -64,7 +64,7 @@ public abstract class ClientGeneratorBase : IClientGenerator
         };
     }
 
-    private string ResolvePath(string path) =>
+    protected string ResolvePath(string path) =>
         Path.IsPathRooted(path) ? path : Path.Combine(_baseDirectory, path);
 
     private GeneratorResult Failure(ApiWatchDefinition api, string message) => new()

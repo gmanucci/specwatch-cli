@@ -12,14 +12,15 @@ public sealed class GenerationDefinition
     public string? Language { get; set; }
 
     /// <summary>
-    /// Generator name: <c>kiota</c>, <c>nswag</c>, <c>refitter</c>, or <c>openapi-generator</c>.
+    /// Generator name: <c>kiota</c>, <c>nswag</c>, <c>refitter</c>,
+    /// <c>openapi-generator</c>, or <c>svcutil</c> (SOAP).
     /// </summary>
     public string? Generator { get; set; }
 
     /// <summary>Output path (directory or file, depending on the generator).</summary>
     public string? Output { get; set; }
 
-    /// <summary>Namespace for the generated client (Kiota, NSwag, Refitter).</summary>
+    /// <summary>Namespace for the generated client (all except OpenAPI Generator).</summary>
     public string? Namespace { get; set; }
 
     /// <summary>Generated client class name (Kiota, NSwag).</summary>

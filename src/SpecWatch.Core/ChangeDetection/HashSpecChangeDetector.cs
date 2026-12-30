@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Text;
+using SpecWatch.Core.Bundling;
 
 namespace SpecWatch.Core.ChangeDetection;
 
@@ -11,12 +13,12 @@ public sealed class HashSpecChangeDetector : ISpecChangeDetector
 {
     public string Mode => "hash";
 
-    public SpecChangeResult Detect(byte[] latestSpec, string snapshotPath)
+    public SpecChangeResult Detect(SpecBundle latest, string snapshotPath)
     {
-        ArgumentNullException.ThrowIfNull(latestSpec);
+        ArgumentNullException.ThrowIfNull(latest);
         ArgumentException.ThrowIfNullOrWhiteSpace(snapshotPath);
 
-        var latestHash = ComputeHash(latestSpec);
+        var latestHash = ComputeHash(latest.Content, latest.References);
 
         if (!File.Exists(snapshotPath))
         {
@@ -30,7 +32,9 @@ public sealed class HashSpecChangeDetector : ISpecChangeDetector
         }
 
         var snapshotBytes = File.ReadAllBytes(snapshotPath);
-        var previousHash = ComputeHash(snapshotBytes);
+        var previousHash = ComputeHash(
+            snapshotBytes,
+            SpecSnapshot.ReferencePaths(snapshotPath).ToDictionary(path => Path.GetFileName(path), File.ReadAllBytes));
 
         return new SpecChangeResult
         {
@@ -39,6 +43,21 @@ public sealed class HashSpecChangeDetector : ISpecChangeDetector
             PreviousHash = previousHash,
             LatestHash = latestHash,
         };
+    }
+
+    private static string ComputeHash(byte[] content, IReadOnlyDictionary<string, byte[]> references)
+    {
+        var hash = ComputeHash(content);
+        if (references.Count == 0)
+        {
+            return hash;
+        }
+
+        // Hash the list of file hashes, so that adding or removing a file also counts.
+        var lines = references
+            .OrderBy(r => r.Key, StringComparer.Ordinal)
+            .Select(r => $"{ComputeHash(r.Value)} {r.Key}");
+        return ComputeHash(Encoding.UTF8.GetBytes(string.Join('\n', lines.Prepend(hash))));
     }
 
     /// <summary>Computes the lowercase hex SHA-256 hash of the given bytes.</summary>

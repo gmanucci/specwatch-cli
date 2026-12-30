@@ -73,6 +73,7 @@ SpecWatch must:
    - NSwag
    - Refitter
    - OpenAPI Generator
+   - svcutil (SOAP)
 9. Run validation commands after generation.
 10. Produce a structured update report.
 11. Support Azure DevOps Pipelines as the first CI/CD target.
@@ -217,6 +218,12 @@ Initial repository structure:
         HttpOpenApiSource.cs
         OpenApiSourceFactory.cs
 
+      Bundling/
+        SpecBundler.cs
+        OpenApiBundler.cs
+        WsdlBundler.cs
+        SpecSnapshot.cs
+
       ChangeDetection/
         ISpecChangeDetector.cs
         HashSpecChangeDetector.cs
@@ -231,6 +238,7 @@ Initial repository structure:
         NSwagClientGenerator.cs
         RefitterClientGenerator.cs
         OpenApiGeneratorClientGenerator.cs
+        SvcutilClientGenerator.cs
 
       Execution/
         ICommandRunner.cs
@@ -351,6 +359,18 @@ Example snapshot path:
 ```text
 openapi/payments.openapi.json
 ```
+
+A spec can reference other files. `SpecBundler` collects them when fetching:
+
+- **OpenAPI:** external `$ref`s are merged into one JSON document, because generators
+  resolve them inconsistently (Kiota can silently generate untyped code). A spec
+  without external references is stored byte for byte.
+- **WSDL:** imported WSDL and XSD files are stored flat, as `{snapshot}.ref.{name}`,
+  and the import locations are rewritten to match.
+
+References are followed only on the spec's own origin, or inside the manifest's or
+spec's folder for local files. Others produce a warning in the output and the report's
+`warnings`, and are not tracked. Credentials are only sent to the configured origin.
 
 ## 7.4 Source Authentication
 
@@ -637,6 +657,8 @@ else:
     compare SHA256 of latest spec with SHA256 of snapshot
 ```
 
+When referenced files are stored with the snapshot, the hash covers their names and content too.
+
 ## 11.2 Future Mode: Normalized Hash
 
 Future normalized mode should:
@@ -787,6 +809,28 @@ openapi-generator-cli generate \
   --package-name Contoso.Clients.Billing
 ```
 
+### svcutil (SOAP)
+
+Manifest:
+
+```yaml
+client:
+  language: csharp
+  generator: svcutil
+  output: src/Clients/Billing/BillingClient.cs
+  namespace: Contoso.Clients.Billing
+```
+
+Command shape (svcutil does not load imports itself, so every stored file is listed):
+
+```bash
+dotnet-svcutil openapi/billing.wsdl openapi/billing.wsdl.ref.types.xsd \
+  --outputDir src/Clients/Billing \
+  --outputFile BillingClient.cs \
+  --noLogo \
+  --namespace "*,Contoso.Clients.Billing"
+```
+
 ---
 
 # 13. Multi-Language Design
@@ -812,11 +856,11 @@ language: java
 
 SpecWatch should eventually enforce compatibility:
 
-| Language | Kiota | NSwag | Refitter | OpenAPI Generator |
-|---|---:|---:|---:|---:|
-| C# | Yes | Yes | Yes | Yes |
-| TypeScript | Yes | Yes | No | Yes |
-| Java | Yes | No | No | Yes |
+| Language | Kiota | NSwag | Refitter | OpenAPI Generator | svcutil |
+|---|---:|---:|---:|---:|---:|
+| C# | Yes | Yes | Yes | Yes | Yes |
+| TypeScript | Yes | Yes | No | Yes | No |
+| Java | Yes | No | No | Yes | No |
 
 ## 13.3 Future TypeScript Example
 
@@ -1397,3 +1441,22 @@ Each implementation session must append a new entry here, per [Section 5.2](#52-
 - **Files changed:** `.github/workflows/release.yml`, `README.md`, `AGENTS.md`.
 - **Tests added:** None. The publish step first runs with the first release.
 - **Suggested next sprint:** Publish the first release.
+
+## Session 13 — 2026-12-30 — Split specs and SOAP
+
+- **Sprint:** New feature, requested by the maintainer (planned for 0.2.0).
+- **Implemented:** Specs split across files are fetched, compared and rolled back as a
+  whole (Section 7.3), and the `svcutil` generator creates SOAP clients from WSDL.
+- **Files changed:** `src/SpecWatch.Core/Bundling/**` (new),
+  `src/SpecWatch.Core/Generation/SvcutilClientGenerator.cs` (new), sources, change
+  detection, runner, reporting, `check`/`update` output, tests, `README.md`,
+  `src/SpecWatch.Cli/README.md`, `AGENTS.md`.
+- **Architecture:** `IOpenApiSource.FetchReferenceAsync` decides which references may be
+  loaded. `ISpecChangeDetector.Detect` takes a `SpecBundle`.
+- **Tests added:** Merging, name clashes, cycles, blocked locations, DTDs, credentials,
+  change detection and rollback of referenced files, svcutil arguments. All five
+  generators were also run by hand against split specs and the clients compiled.
+- **Remaining / incomplete:** Existing users of split OpenAPI specs get one "changed"
+  result after upgrading, because the snapshot is now the merged document. The Claude
+  plugin does not know about SOAP yet. JSON Schema `$id`-based references are not resolved.
+- **Suggested next sprint:** Release 0.2.0, then teach the plugin about SOAP.

@@ -65,6 +65,11 @@ internal static class CheckCommand
 
         foreach (var api in result.Report.Apis)
         {
+            foreach (var warning in api.Warnings ?? [])
+            {
+                error.WriteLine($"  {api.Name}: WARNING {warning}");
+            }
+
             if (api.Error is not null)
             {
                 error.WriteLine($"  {api.Name}: ERROR {api.Error}");

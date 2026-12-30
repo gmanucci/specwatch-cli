@@ -1,4 +1,5 @@
 using System.Text;
+using SpecWatch.Core.Bundling;
 using SpecWatch.Core.ChangeDetection;
 
 namespace SpecWatch.Core.Tests.ChangeDetection;
@@ -22,11 +23,29 @@ public class HashSpecChangeDetectorTests : IDisposable
         }
     }
 
+    private static SpecBundle Bundle(byte[] content, params (string Name, string Content)[] references) => new()
+    {
+        Content = content,
+        References = references.ToDictionary(r => r.Name, r => Encoding.UTF8.GetBytes(r.Content)),
+    };
+
+    [Fact]
+    public void Detect_ReferencedDocuments_AreCompared()
+    {
+        var snapshot = Path.Combine(_tempDir, "a.wsdl");
+        SpecSnapshot.Write(snapshot, Bundle([1], ("a.wsdl.ref.x.xsd", "x")));
+
+        Assert.False(_detector.Detect(Bundle([1], ("a.wsdl.ref.x.xsd", "x")), snapshot).Changed);
+        Assert.True(_detector.Detect(Bundle([1], ("a.wsdl.ref.x.xsd", "y")), snapshot).Changed);
+        Assert.True(_detector.Detect(Bundle([1]), snapshot).Changed);
+        Assert.True(_detector.Detect(Bundle([1], ("a.wsdl.ref.x.xsd", "x"), ("a.wsdl.ref.z.xsd", "")), snapshot).Changed);
+    }
+
     [Fact]
     public void Detect_NoSnapshot_IsChanged()
     {
         var snapshot = Path.Combine(_tempDir, "missing.json");
-        var result = _detector.Detect(Encoding.UTF8.GetBytes("{}"), snapshot);
+        var result = _detector.Detect(Bundle(Encoding.UTF8.GetBytes("{}")), snapshot);
 
         Assert.True(result.Changed);
         Assert.False(result.SnapshotExisted);
@@ -41,7 +60,7 @@ public class HashSpecChangeDetectorTests : IDisposable
         var content = Encoding.UTF8.GetBytes("{\"a\":1}");
         File.WriteAllBytes(snapshot, content);
 
-        var result = _detector.Detect(content, snapshot);
+        var result = _detector.Detect(Bundle(content), snapshot);
 
         Assert.False(result.Changed);
         Assert.True(result.SnapshotExisted);
@@ -54,7 +73,7 @@ public class HashSpecChangeDetectorTests : IDisposable
         var snapshot = Path.Combine(_tempDir, "spec.json");
         File.WriteAllBytes(snapshot, Encoding.UTF8.GetBytes("{\"a\":1}"));
 
-        var result = _detector.Detect(Encoding.UTF8.GetBytes("{\"a\":2}"), snapshot);
+        var result = _detector.Detect(Bundle(Encoding.UTF8.GetBytes("{\"a\":2}")), snapshot);
 
         Assert.True(result.Changed);
         Assert.NotEqual(result.PreviousHash, result.LatestHash);

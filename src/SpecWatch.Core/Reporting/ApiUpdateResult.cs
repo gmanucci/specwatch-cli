@@ -26,6 +26,9 @@ public sealed class ApiUpdateResult
     /// <summary>Null when validation was not attempted.</summary>
     public bool? ValidationSucceeded { get; set; }
 
+    /// <summary>Non-fatal problems, such as references that were not followed. Null when there are none.</summary>
+    public IReadOnlyList<string>? Warnings { get; set; }
+
     /// <summary>Non-sensitive error message when processing this API failed.</summary>
     public string? Error { get; set; }
 }
