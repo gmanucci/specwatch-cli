@@ -1468,3 +1468,12 @@ Each implementation session must append a new entry here, per [Section 5.2](#52-
 - **Files changed:** `README.md`, `AGENTS.md`.
 - **Tests added:** None. The steps were followed by hand in a new project.
 - **Suggested next sprint:** Teach the plugin about SOAP.
+
+## Session 15 — 2026-12-30 — SOAP in the Claude plugin
+
+- **Sprint:** Plugin feature, requested by the maintainer.
+- **Implemented:** The `generate-client` skill handles WSDL with the `svcutil` generator.
+  Plugin version 0.2.0.
+- **Files changed:** `plugins/specwatch/**`, `.claude-plugin/marketplace.json`, `AGENTS.md`.
+- **Tests added:** None automated. The plugin was validated and run on a sample WSDL.
+- **Suggested next sprint:** Try real-world WSDLs, or add TypeScript generation.
